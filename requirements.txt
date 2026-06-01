@@ -1,0 +1,6 @@
+requests
+beautifulsoup4
+pywin32
+lxml
+selenium
+webdriver-manager
