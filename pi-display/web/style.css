@@ -1,0 +1,215 @@
+/* Fullscreen kiosk layout for a wall-mounted LED display board.
+   Dark background, high contrast, large type readable from a distance. */
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+:root {
+  --bg: #0b1020;
+  --panel: #151d33;
+  --panel-active: #1d2b4f;
+  --text: #f2f5fa;
+  --muted: #8fa0bf;
+  --accent: #e03a3e;        /* Stony Brook red */
+  --accent-soft: #ff6b6e;
+  --now: #2ecc71;
+  --border: #263354;
+}
+
+html, body {
+  height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  cursor: none; /* no visible pointer on the board */
+}
+
+/* ---------- Header ---------- */
+
+#header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1.2vh 2vw;
+  background: linear-gradient(90deg, #7a1416, var(--accent));
+  border-bottom: 4px solid var(--accent-soft);
+  flex: 0 0 auto;
+}
+
+#title-block h1 {
+  font-size: 3.2vh;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+#status-line {
+  font-size: 1.6vh;
+  color: rgba(255, 255, 255, 0.85);
+  margin-top: 0.3vh;
+}
+
+#stale-warning {
+  margin-left: 1vw;
+  color: #ffd166;
+  font-weight: bold;
+}
+
+#clock-block {
+  text-align: right;
+}
+
+#clock {
+  font-size: 4.5vh;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+#date-line {
+  font-size: 1.8vh;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* ---------- Main columns ---------- */
+
+#content {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 1.5vw;
+  padding: 1.5vh 1.5vw;
+  min-height: 0;
+}
+
+section {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+section h2 {
+  font-size: 2.6vh;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  border-bottom: 2px solid var(--border);
+  padding-bottom: 0.6vh;
+  margin-bottom: 1vh;
+  flex: 0 0 auto;
+}
+
+.event-list {
+  overflow: hidden;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1vh;
+}
+
+/* ---------- Event cards ---------- */
+
+.event {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-left: 6px solid var(--accent);
+  border-radius: 8px;
+  padding: 1.2vh 1vw;
+}
+
+.event.now {
+  background: var(--panel-active);
+  border-left-color: var(--now);
+  box-shadow: 0 0 12px rgba(46, 204, 113, 0.35);
+}
+
+.event.done {
+  opacity: 0.45;
+}
+
+.event-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1vw;
+}
+
+.event-name {
+  font-size: 2.4vh;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.event-time {
+  font-size: 2.1vh;
+  font-weight: 700;
+  color: var(--accent-soft);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.event.now .event-time {
+  color: var(--now);
+}
+
+.now-badge {
+  display: inline-block;
+  background: var(--now);
+  color: #06220f;
+  font-size: 1.5vh;
+  font-weight: 700;
+  border-radius: 4px;
+  padding: 0.1vh 0.5vw;
+  margin-right: 0.5vw;
+  vertical-align: middle;
+}
+
+.event-meta {
+  margin-top: 0.5vh;
+  font-size: 1.8vh;
+  color: var(--muted);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5vw;
+}
+
+.event-meta .rooms {
+  color: var(--text);
+}
+
+/* Upcoming column: date group headers */
+
+.day-header {
+  font-size: 2vh;
+  font-weight: 700;
+  color: var(--accent-soft);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-top: 0.6vh;
+}
+
+.upcoming .event-name { font-size: 2vh; }
+.upcoming .event-time { font-size: 1.8vh; }
+.upcoming .event-meta { font-size: 1.6vh; }
+
+.hidden {
+  display: none !important;
+}
+
+/* ---------- Empty states ---------- */
+
+.empty {
+  color: var(--muted);
+  font-size: 2.2vh;
+  text-align: center;
+  padding: 4vh 0;
+}

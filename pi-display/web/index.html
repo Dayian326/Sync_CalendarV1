@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SIM Center Schedule</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header id="header">
+    <div id="title-block">
+      <h1>SIM Center Schedule</h1>
+      <div id="status-line">
+        <span id="last-updated">Loading&hellip;</span>
+        <span id="stale-warning" class="hidden">&#9888; Data may be out of date</span>
+      </div>
+    </div>
+    <div id="clock-block">
+      <div id="clock">--:--</div>
+      <div id="date-line">&nbsp;</div>
+    </div>
+  </header>
+
+  <main id="content">
+    <section id="today-section">
+      <h2>Today</h2>
+      <div id="today-events" class="event-list"></div>
+    </section>
+
+    <section id="upcoming-section">
+      <h2>Upcoming</h2>
+      <div id="upcoming-events" class="event-list"></div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
