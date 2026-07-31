@@ -4,7 +4,8 @@
 
 const REFRESH_SECONDS = 60;       // how often to re-read events.json
 const STALE_AFTER_MINUTES = 60;   // warn if the scraper hasn't written lately
-const MAX_UPCOMING_EVENTS = 12;   // keep the upcoming column on-screen
+const MAX_UPCOMING_EVENTS = 10;   // keep the upcoming column on-screen
+const MAX_TODAY_EVENTS = 8;       // keep today's column on-screen
 
 function pad(n) {
   return String(n).padStart(2, "0");
@@ -81,6 +82,14 @@ function renderEvent(event, { compact = false } = {}) {
   return card;
 }
 
+function renderOverflowNote(container, hiddenCount) {
+  if (hiddenCount <= 0) return;
+  const note = document.createElement("div");
+  note.className = "overflow-note";
+  note.textContent = `+ ${hiddenCount} more`;
+  container.appendChild(note);
+}
+
 function renderEmpty(container, message) {
   const div = document.createElement("div");
   div.className = "empty";
@@ -97,10 +106,18 @@ function render(data) {
   todayContainer.replaceChildren();
   upcomingContainer.replaceChildren();
 
-  const todaysEvents = events.filter((e) => e.date === today);
-  const upcomingEvents = events
-    .filter((e) => e.date > today)
-    .slice(0, MAX_UPCOMING_EVENTS);
+  const allToday = events.filter((e) => e.date === today);
+  // On a busy day, drop events that already finished before dropping
+  // anything still to come.
+  const todaysEvents =
+    allToday.length > MAX_TODAY_EVENTS
+      ? allToday
+          .filter((e) => eventStatus(e) !== "done")
+          .slice(0, MAX_TODAY_EVENTS)
+      : allToday;
+
+  const allUpcoming = events.filter((e) => e.date > today);
+  const upcomingEvents = allUpcoming.slice(0, MAX_UPCOMING_EVENTS);
 
   if (todaysEvents.length === 0) {
     renderEmpty(todayContainer, "No simulations scheduled today");
@@ -108,6 +125,7 @@ function render(data) {
     for (const event of todaysEvents) {
       todayContainer.appendChild(renderEvent(event));
     }
+    renderOverflowNote(todayContainer, allToday.length - todaysEvents.length);
   }
 
   if (upcomingEvents.length === 0) {
@@ -124,6 +142,10 @@ function render(data) {
       }
       upcomingContainer.appendChild(renderEvent(event, { compact: true }));
     }
+    renderOverflowNote(
+      upcomingContainer,
+      allUpcoming.length - upcomingEvents.length
+    );
   }
 
   // Freshness indicator

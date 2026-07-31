@@ -1,0 +1,20 @@
+[Unit]
+Description=SIM Center display - Chromium kiosk
+After=graphical.target simsync-web.service
+Wants=simsync-web.service
+
+[Service]
+Type=simple
+User=__USER__
+Environment=DISPLAY=:0
+Environment=XAUTHORITY=__HOME__/.Xauthority
+# Wayland sessions (Pi OS Bookworm and newer) need this instead of DISPLAY.
+Environment=WAYLAND_DISPLAY=wayland-0
+Environment=XDG_RUNTIME_DIR=/run/user/1000
+WorkingDirectory=__APP_DIR__
+ExecStart=__APP_DIR__/kiosk.sh
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=graphical.target

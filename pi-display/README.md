@@ -1,142 +1,209 @@
-# SimSync Pi Display — SIM Center Calendar on an LED Board
+# SIM Center Event Display
 
-Turns a Raspberry Pi into a hands-free, wall-mounted schedule display for the
-Stony Brook SIM Center. The Pi scrapes the SIM Center calendar on a loop and
-shows today's and upcoming simulation events fullscreen over HDMI — no
-keyboard, no mouse, no manual steps after power-on.
+A Raspberry Pi plugged into a TV or monitor that shows the SIM Center's
+schedule — today's sessions and what's coming up — updating itself all day
+with nobody touching it. Power it on and it works; power it off and back on
+and it works again.
 
-Based on [SimSync](https://github.com/Dayian326/SimSync)'s login and scraping
-logic, with the Windows-only Outlook bridge (`win32com`) removed.
+Built from the calendar-reading logic in
+[SimSync](https://github.com/Dayian326/SimSync), with the Windows-only
+Outlook integration removed since a Pi runs Linux.
 
-## How it works
+---
 
-```
-┌─────────────────────────────── Raspberry Pi ───────────────────────────────┐
-│                                                                            │
-│  scraper.py ──(headless Chromium login + requests)──> SIM Center website   │
-│      │  every 15 min                                                       │
-│      ▼                                                                     │
-│  web/events.json                                                           │
-│      ▲                                                                     │
-│      │  fetch every 60 s                                                   │
-│  python3 -m http.server 8080  <── Chromium (kiosk mode) ──> HDMI display   │
-│                                                                            │
-│  all three started on boot by systemd                                      │
-└────────────────────────────────────────────────────────────────────────────┘
-```
+## See it working in 30 seconds
 
-| Piece | File(s) | What it does |
-|---|---|---|
-| Scraper | `scraper.py` | Logs into the SIM Center site headlessly with stored credentials, scrapes **all** upcoming events (current + next month), writes `web/events.json`. Loops forever on a configurable interval. |
-| Display page | `web/` | Fullscreen dark-theme page: today's events (with a live **NOW** highlight), upcoming events grouped by day, clock, and a staleness warning. Re-fetches the JSON every 60 s — no page reloads. |
-| Web server | `simsync-web.service` | `python3 -m http.server` on `localhost:8080` (browsers won't `fetch()` from `file://`). |
-| Kiosk | `kiosk.sh` + `simsync-kiosk.service` | Chromium fullscreen kiosk: no UI, no crash bubbles, screen blanking off, cursor hidden. |
-| Boot | `systemd/*.service` | Everything starts automatically on power-on. |
-
-## Hardware / OS
-
-- Raspberry Pi 3 or newer (4 recommended for Chromium)
-- Raspberry Pi OS **with desktop** (the kiosk needs an X session)
-- HDMI display
-
-## Install
+You don't need a Raspberry Pi, the SIM Center login, or even internet to see
+what this looks like. On any computer with Python 3:
 
 ```bash
-git clone <this repo>
-cd <this repo>/pi-display   # or the repo root if this is the standalone repo
+git clone -b main https://github.com/Dayian326/EventDisplay.git
+cd EventDisplay
+bash demo.sh
+```
+
+Your browser opens with the board filled with realistic sample events. Press
+**F11** for fullscreen to see it the way it would look on the wall.
+
+> **Note on `-b main`:** this repo's default branch is currently an unrelated
+> leftover branch (`claude/excel-text-transfer-b3123l`), so `-b main` is what
+> gets you this project. To drop it, set the default branch to `main` under
+> **Settings → Branches** on GitHub, and plain `git clone` will work.
+
+The sample data is fake, generated fresh each run so the dates always look
+current, and one session is always shown in progress so you can see the live
+green **NOW** highlight.
+
+---
+
+## What it actually does
+
+```
+   SIM Center website
+          │
+          │  logs in and reads the calendar every 15 minutes
+          ▼
+     scraper.py
+          │
+          │  writes what it found to a file
+          ▼
+   web/events.json  ──────►  the display page  ──────►  TV over HDMI
+                              (re-reads the file
+                               once a minute)
+```
+
+The design point worth knowing: **the scraper and the display don't talk to
+each other.** The scraper's only job is to keep one file up to date. The
+display's only job is to read that file. They're completely independent.
+
+That's what makes it reliable. If the SIM Center site goes down, or the
+network drops, or the login breaks, the scraper fails quietly and the board
+keeps showing the last schedule it successfully retrieved. It never goes
+blank and it never shows half-written data. When the site comes back, the
+next cycle picks up where it left off — no one has to restart anything.
+
+### What's on screen
+
+- **Today** — every session scheduled today, with the one happening right now
+  highlighted in green and labeled **NOW**. Finished sessions dim out.
+- **Upcoming** — the next couple weeks, grouped by day.
+- Each session shows its time, rooms, type, assigned staff, and contact.
+- A live clock and date in the header.
+- A quiet "updated at" stamp, which turns into a visible warning if the data
+  ever gets more than an hour stale — so a silent failure can't masquerade as
+  a normal day.
+- If a day is busier than fits on screen, it shows the sessions still to come
+  and notes "+ 6 more" rather than silently cutting them off.
+
+---
+
+## The files
+
+| File | What it's for |
+|---|---|
+| `scraper.py` | Logs into the SIM Center site and reads the calendar. Runs forever, re-checking every 15 minutes. |
+| `web/index.html`, `style.css`, `app.js` | The display page itself. |
+| `demo.sh` | Runs the whole thing with fake data so you can see it. |
+| `install.sh` | Sets everything up on the Pi. Run once. |
+| `kiosk.sh` | Launches the browser fullscreen with no browser UI showing. |
+| `systemd/*.template` | Tells the Pi to start everything automatically at boot. |
+| `config.example.json` | Template for settings. Copied to `config.json` on install. |
+
+---
+
+## Setting it up on the Pi
+
+**You need:** a Raspberry Pi (3 or newer; a 4 is smoother), a microSD card
+with **Raspberry Pi OS with desktop**, and an HDMI display.
+
+```bash
+git clone -b main https://github.com/Dayian326/EventDisplay.git
+cd EventDisplay
 bash install.sh
 ```
 
-The installer:
+The installer handles the software (browser, driver, Python packages), sets
+up the three background services, and turns on auto-login so the Pi boots
+straight to the desktop without anyone typing a password.
 
-1. Installs Chromium, chromedriver, Python dependencies, and `unclutter`
-2. Copies the project to `/home/pi/simsync-pi-display`
-3. Installs and enables the three systemd services
-4. Sets the Pi to boot to desktop with autologin
-
-Then **edit your credentials** (the config file is `chmod 600`):
+Then add the SIM Center login:
 
 ```bash
-nano /home/pi/simsync-pi-display/config.json
+nano config.json
 ```
 
-```json
-{
-  "username": "YOUR_SIM_CENTER_USERNAME",
-  "password": "YOUR_SIM_CENTER_PASSWORD",
-  "scrape_interval_minutes": 15,
-  "months_ahead": 2
-}
-```
+Fill in `username` and `password`, save with `Ctrl+O` → `Enter` → `Ctrl+X`.
 
-Prefer not to keep the password in `config.json`? Put it in an env file
-instead and uncomment the `EnvironmentFile=` line in
-`simsync-scraper.service`:
-
-```bash
-# /home/pi/simsync-pi-display/credentials.env  (chmod 600)
-SIMSYNC_USERNAME=yourname
-SIMSYNC_PASSWORD=yourpassword
-```
-
-Finally:
-
-```bash
-sudo reboot
-```
-
-The Pi boots straight into the fullscreen schedule.
-
-## Configuration reference (`config.json`)
-
-| Key | Default | Meaning |
-|---|---|---|
-| `scrape_interval_minutes` | `15` | Minutes between scrapes |
-| `months_ahead` | `2` | Calendar months to pull, starting with the current one |
-| `fetch_event_details` | `true` | Also fetch each event's page for contact/staff names (slower) |
-| `output_file` | `web/events.json` | Where the JSON lands |
-| `chromedriver_path` | `/usr/bin/chromedriver` | From the `chromium-chromedriver` apt package |
-
-Display tuning lives at the top of `web/app.js` (`REFRESH_SECONDS`,
-`MAX_UPCOMING_EVENTS`, `STALE_AFTER_MINUTES`).
-
-## Testing without a Pi / without credentials
-
-Run one scrape cycle in the foreground:
+Test it before rebooting:
 
 ```bash
 python3 scraper.py --once
 ```
 
-Preview the display page with sample data:
+If that prints `Wrote 23 events to ...`, the login works. Then:
 
 ```bash
-cd web && python3 -m http.server 8080
-# open http://localhost:8080 — it renders whatever is in events.json
+sudo reboot
 ```
 
-## Troubleshooting
+From now on the Pi boots straight into the fullscreen board. Nothing to click.
 
-| Problem | Fix |
-|---|---|
-| Black screen on boot | Make sure the OS image includes the desktop and autologin is on (`sudo raspi-config` → Boot Options → Desktop Autologin) |
-| "Waiting for first scrape…" forever | `journalctl -u simsync-scraper -f` — usually bad credentials or no network |
-| Login fails | Check the credentials by logging into the SIM Center site manually in a browser |
-| Chromium restore bar / crash bubble | Handled by `kiosk.sh`; if it persists, delete `~/.config/simsync-kiosk` |
-| Screen goes to sleep | `kiosk.sh` disables DPMS; on newer Pi OS also check **Screen Blanking** in `raspi-config` |
-| Stale-data warning on screen | The scraper hasn't written in over an hour — check its journal |
+---
 
-## Service management
+## Settings
+
+Everything lives in `config.json`:
+
+| Setting | Default | What it does |
+|---|---|---|
+| `username` / `password` | — | SIM Center login |
+| `scrape_interval_minutes` | `15` | How often to re-check the calendar |
+| `months_ahead` | `2` | How far ahead to read (this month + next) |
+| `fetch_event_details` | `true` | Also pull staff/contact names. Slower but more useful on screen. |
+| `chromedriver_path` | auto-detected | Set for you by the installer |
+
+Display settings are at the top of `web/app.js` — how often it re-reads the
+file, how many events each column shows, when to warn about stale data.
+
+---
+
+## Keeping the password safe
+
+- `config.json` is **not** in git and never will be — it's in `.gitignore`,
+  along with `credentials.env` and the scraped `events.json`. Nothing with
+  real names, schedules, or credentials gets published to GitHub.
+- The installer sets `config.json` to `chmod 600`, so only your user account
+  on the Pi can read it.
+- If you'd rather not keep the password in a config file at all, put it in
+  `credentials.env` instead and uncomment the `EnvironmentFile=` line in
+  `systemd/simsync-scraper.service.template`:
+  ```
+  SIMSYNC_USERNAME=yourname
+  SIMSYNC_PASSWORD=yourpassword
+  ```
+- The web server binds to `127.0.0.1` only — the schedule is served to the
+  Pi's own browser and is **not reachable from anywhere else on the network**.
+- Worth asking about before rollout: use a dedicated low-privilege SIM Center
+  account for the board rather than a personal one, so a wall display isn't
+  tied to any individual's credentials.
+
+---
+
+## Running it day to day
 
 ```bash
+# is everything alive?
 sudo systemctl status simsync-scraper simsync-web simsync-kiosk
-journalctl -u simsync-scraper -f     # live scraper logs
-sudo systemctl restart simsync-kiosk # restart just the browser
+
+# watch the scraper work in real time
+journalctl -u simsync-scraper -f
+
+# force a refresh right now
+sudo systemctl restart simsync-scraper
+
+# restart just the browser (e.g. screen looks wrong)
+sudo systemctl restart simsync-kiosk
 ```
 
-## Security notes
+## If something's wrong
 
-- The web server binds to `127.0.0.1` only — the schedule is not exposed on
-  the network.
-- `config.json` / `credentials.env` are `chmod 600`; use a dedicated SIM
-  Center account for the board if possible.
+| What you see | What to do |
+|---|---|
+| Screen stuck on "Waiting for first scrape…" | `journalctl -u simsync-scraper -f` — almost always wrong credentials or no network |
+| Yellow "data may be out of date" warning | The scraper hasn't succeeded in over an hour; check its log |
+| Black screen after boot | Needs the **desktop** version of Pi OS with auto-login: `sudo raspi-config` → System Options → Boot / Auto Login → Desktop Autologin |
+| Login fails | Confirm the same username/password works by logging into the SIM Center site by hand in a browser |
+| Screen goes to sleep | `kiosk.sh` disables blanking; also check `sudo raspi-config` → Display Options → Screen Blanking → off |
+| Browser shows a "restore pages" bar | `kiosk.sh` clears this automatically; if it sticks, delete `~/.config/simsync-kiosk` |
+
+---
+
+## Status
+
+The calendar reading, the display, the kiosk browser, and the boot-time
+startup are all built and working. The one piece not yet verified against
+the real site is the automatic login — it was written from SimSync's existing
+login code but hasn't been run against the live SIM Center site with real
+credentials. Run `python3 scraper.py --once` as the first step on the Pi to
+confirm it; if the site's login form is laid out unusually, that's the only
+part likely to need a small adjustment.

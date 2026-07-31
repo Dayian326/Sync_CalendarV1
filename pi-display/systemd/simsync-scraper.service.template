@@ -1,0 +1,18 @@
+[Unit]
+Description=SIM Center calendar scraper
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=__USER__
+WorkingDirectory=__APP_DIR__
+ExecStart=/usr/bin/python3 __APP_DIR__/scraper.py
+# Credentials can live in an env file instead of config.json. Create it with
+# SIMSYNC_USERNAME= and SIMSYNC_PASSWORD=, chmod 600, then uncomment:
+# EnvironmentFile=__APP_DIR__/credentials.env
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

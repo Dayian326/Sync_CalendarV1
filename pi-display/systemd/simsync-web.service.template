@@ -1,11 +1,12 @@
 [Unit]
-Description=SimSync local web server for the display page
+Description=SIM Center display - local web server
 After=network.target
 
 [Service]
 Type=simple
-User=pi
-WorkingDirectory=/home/pi/simsync-pi-display/web
+User=__USER__
+WorkingDirectory=__APP_DIR__/web
+# Bound to localhost only: the schedule is never exposed on the network.
 ExecStart=/usr/bin/python3 -m http.server 8080 --bind 127.0.0.1
 Restart=always
 RestartSec=10

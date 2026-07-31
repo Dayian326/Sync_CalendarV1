@@ -54,12 +54,12 @@ DEFAULT_CONFIG = {
 }
 
 
-def load_config(path):
+def load_config(path, require_credentials=True):
     config = dict(DEFAULT_CONFIG)
     if os.path.exists(path):
         with open(path) as f:
             config.update(json.load(f))
-    else:
+    elif require_credentials:
         log.warning("Config file %s not found; using defaults.", path)
 
     # Environment variables win over the config file so credentials can be
@@ -67,7 +67,7 @@ def load_config(path):
     config["username"] = os.environ.get("SIMSYNC_USERNAME", config["username"])
     config["password"] = os.environ.get("SIMSYNC_PASSWORD", config["password"])
 
-    if not config["username"] or not config["password"]:
+    if require_credentials and not (config["username"] and config["password"]):
         log.error(
             "No credentials. Set username/password in %s or export "
             "SIMSYNC_USERNAME / SIMSYNC_PASSWORD.", path
@@ -307,6 +307,60 @@ def write_events(events, output_file):
     log.info("Wrote %d events to %s", len(events), output_file)
 
 
+def sample_events():
+    """Fake but realistic events for demoing the display without credentials
+    or network access. Dates are generated relative to today so the board
+    always looks current."""
+    today = datetime.date.today()
+
+    def at(day_offset, hour, minute):
+        day = today + datetime.timedelta(days=day_offset)
+        return datetime.datetime(day.year, day.month, day.day, hour, minute)
+
+    def label(dt):
+        return dt.strftime("%-I:%M%p").lower() if os.name != "nt" else dt.strftime("%I:%M%p").lower()
+
+    # One event is deliberately in progress right now so the live "NOW"
+    # highlight is visible whenever the demo is run.
+    now = datetime.datetime.now()
+    in_progress_start = now - datetime.timedelta(minutes=45)
+    in_progress_end = now + datetime.timedelta(hours=2)
+
+    raw = [
+        (0, at(0, 8, 30), at(0, 12, 0), "SHH Ultrasound Skills", "Exam 13, Exam 14",
+         "Hybrid Skills", "Dr. Patel", "Dayian Nadeem", "Jodi Mardenfeld"),
+        (0, in_progress_start, in_progress_end, "Central Line Placement Sim", "Sim OR 2",
+         "Simulation", "Dr. Lee", "A. Rivera", ""),
+        (0, at(0, 15, 0), at(0, 17, 30), "Nursing Orientation Skills Lab", "Task Room 1, Task Room 2",
+         "Skills Lab", "K. Moore", "Dayian Nadeem", ""),
+        (1, at(1, 9, 0), at(1, 13, 0), "Airway Management Workshop", "Task Room 1",
+         "Workshop", "Dr. Nguyen", "J. Chen", ""),
+        (1, at(1, 14, 0), at(1, 16, 0), "PA Student OSCE", "Exam 1-8",
+         "OSCE", "Dr. Alvarez", "M. Douglas", "S. Whitfield"),
+        (3, at(3, 14, 0), at(3, 17, 0), "OB Emergency Drill", "L&D Sim Suite",
+         "Team Training", "Dr. Okafor", "R. Feldman", ""),
+        (5, at(5, 7, 30), at(5, 11, 30), "Code Blue Mock Response", "Sim Ward A",
+         "Simulation", "Dr. Grant", "Dayian Nadeem", "T. Alvarez"),
+    ]
+
+    events = []
+    for _, start, end, name, rooms, etype, contact, primary, secondary in raw:
+        events.append({
+            "name": name,
+            "date": start.date().isoformat(),
+            "time": f"{label(start)} - {label(end)}",
+            "start": start.isoformat(),
+            "end": end.isoformat(),
+            "rooms": rooms,
+            "type": etype,
+            "contact": contact,
+            "primary": primary,
+            "secondary": secondary,
+        })
+    events.sort(key=lambda e: (e["date"], e["start"] or "9999"))
+    return events
+
+
 def run_once(config, session=None):
     """One scrape cycle. Returns the (possibly new) session for reuse."""
     if session is None:
@@ -332,6 +386,11 @@ def main():
         "--once", action="store_true",
         help="Scrape once and exit instead of looping (useful for testing)",
     )
+    parser.add_argument(
+        "--demo", action="store_true",
+        help="Write realistic sample events instead of scraping. No credentials "
+             "or network needed - use this to preview the display.",
+    )
     args = parser.parse_args()
 
     logging.basicConfig(
@@ -339,7 +398,13 @@ def main():
         format="%(asctime)s %(levelname)s %(message)s",
     )
 
-    config = load_config(args.config)
+    config = load_config(args.config, require_credentials=not args.demo)
+
+    if args.demo:
+        write_events(sample_events(), config["output_file"])
+        log.info("Demo data written. To view the board: bash demo.sh")
+        return
+
     interval = max(1, int(config["scrape_interval_minutes"])) * 60
     session = None
 
