@@ -1,0 +1,12 @@
+{
+  "login_url": "https://simcenter.uhmc.sunysb.edu/sims/htdocs/login.php",
+  "calendar_base_url": "https://simcenter.uhmc.sunysb.edu/sims/htdocs/calendar.php",
+  "site_root": "https://simcenter.uhmc.sunysb.edu/sims/htdocs/",
+  "username": "YOUR_SIM_CENTER_USERNAME",
+  "password": "YOUR_SIM_CENTER_PASSWORD",
+  "scrape_interval_minutes": 15,
+  "months_ahead": 2,
+  "fetch_event_details": true,
+  "chromedriver_path": "/usr/bin/chromedriver",
+  "chromium_binary": ""
+}

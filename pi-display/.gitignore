@@ -1,0 +1,5 @@
+config.json
+credentials.env
+web/events.json
+__pycache__/
+*.pyc
